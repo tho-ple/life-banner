@@ -46,7 +46,7 @@ footer{color:var(--mute);font-size:15px}
     <span><i class="dot"></i><span id="stat">starting…</span></span>
     <div class="ctl" id="ctl"></div>
   </div>
-  <p class="why">This world lives in a GitHub Action. Every hour it moves forward a few dozen generations and redraws my GitHub banner. When it dies out or starts repeating, a new world begins. On this page it continues live in your browser, from where the last hourly run left it.</p>
+  <p class="why">This world lives in a GitHub Action. Every hour it moves forward a few dozen generations and redraws my GitHub banner. Left alone, Life settles into still blocks and blinkers. Here, whenever it calms down, a mutation drops a few random cells in, and new structures grow from them. The world never restarts. On this page it continues live in your browser, from where the last hourly run left it.</p>
 </section>
 <section class="band" style="padding-top:0">
   <h2>What I build</h2>
@@ -104,11 +104,11 @@ function draw() {
     const c = w.grid[i] ? cols.ageCols[w.age[i]] : w.fade[i] ? cols.fadeCols[w.fade[i]] : null;
     if (c) { ctx.fillStyle = c; ctx.fillRect((i % w.cols) * cs, ((i / w.cols) | 0) * cs, cs - 1, cs - 1); }
   }
-  $('stat').textContent = `world ${world} · gen ${w.gen} · live from ${from}, +${w.gen - startGen}`;
+  $('stat').textContent = `gen ${w.gen} · ${w.sparks || 0} mutations · live from ${from}, +${w.gen - startGen}`;
 }
 let last = 0;
 function loop(t) {
-  if (run && t - last > 90) { last = t; L.step(w, cfg.trail); draw(); }
+  if (run && t - last > 90) { last = t; L.evolve(w, cfg.trail, Math.random, cfg.minAlivePercent); draw(); }
   requestAnimationFrame(loop);
 }
 draw(); requestAnimationFrame(loop);

@@ -12,28 +12,19 @@ const rand = L.mulberry32((Date.now() / 3600000) | 0);
 let st = null;
 try { st = JSON.parse(fs.readFileSync('state.json', 'utf8')); } catch { /* fresh start */ }
 
-let w = null, hist = [], world = 1;
+let w = null;
 if (st && st.cols === cols && st.rows === rows) {
-  try { w = L.decode(st); hist = st.hist || []; world = st.world || 1; } catch { w = null; }
+  try { w = L.decode(st); } catch { w = null; }
 }
-function reseed(reason) {
-  if (w) { world++; console.log(`world ${world - 1} ended at gen ${w.gen} (${reason})`); }
+if (!w) {
+  // A new world: random soup, then let the noise settle into shapes.
   w = L.makeWorld(cols, rows);
   L.seedWorld(w, cfg.density, rand);
-  for (let i = 0; i < 20; i++) L.step(w, cfg.trail); // let the noise settle into shapes
-  hist = [];
+  for (let i = 0; i < 20; i++) L.step(w, cfg.trail);
 }
-if (!w) reseed('fresh');
 
-const minAlive = (cols * rows * cfg.minAlivePercent) / 100;
-for (let i = 0; i < cfg.gensPerRun; i++) {
-  L.step(w, cfg.trail);
-  const h = L.hash(w.grid);
-  if (hist.includes(h)) reseed('repeating');
-  else if (L.population(w) < minAlive) reseed('died out');
-  else if (w.gen >= cfg.maxGenerations) reseed('old age');
-  else { hist.push(h); if (hist.length > 60) hist.shift(); }
-}
+// The world is never reset: when it settles into ash, a mutation (spark) drops random cells in.
+for (let i = 0; i < cfg.gensPerRun; i++) L.evolve(w, cfg.trail, rand, cfg.minAlivePercent);
 
 // ---- SVG: one path per colour keeps the file small
 const { ageCols, fadeCols } = L.colours(pal, cfg.trail);
@@ -76,10 +67,10 @@ ${[...paths].map(([c, d]) => `<path fill="${c}" d="${d}"/>`).join('\n')}
 <text x="${tx}" y="${ty}" fill="${pal.text}" font-family="${sans}" font-weight="700" font-size="58">${esc(cfg.name)}</text>
 ${hl.map(l => `<text x="${tx}" y="${(ty += 38) + 4}" fill="${pal.text}" fill-opacity="0.92" font-family="${sans}" font-size="29">${esc(l)}</text>`).join('\n')}
 <text x="${tx}" y="${(ty += 50)}" fill="${pal.new}" fill-opacity="0.8" font-family="${mono}" font-size="22">${esc(cfg.code)}</text>
-<text x="${tx}" y="${(ty += 32)}" fill="${pal.text}" fill-opacity="0.55" font-family="${mono}" font-size="15">world ${world} · gen ${w.gen} · ${L.population(w)} alive · ${stamp} UTC</text>
+<text x="${tx}" y="${(ty += 32)}" fill="${pal.text}" fill-opacity="0.55" font-family="${mono}" font-size="15">gen ${w.gen} · ${w.sparks || 0} mutations · ${L.population(w)} alive · ${stamp} UTC</text>
 </svg>
 `;
 
 fs.writeFileSync('banner.svg', svg);
-fs.writeFileSync('state.json', JSON.stringify({ ...L.encode(w), world, hist, updated: new Date().toISOString() }));
-console.log(`world ${world} gen ${w.gen}: ${L.population(w)} alive, banner.svg ${(svg.length / 1024).toFixed(0)} KB`);
+fs.writeFileSync('state.json', JSON.stringify({ ...L.encode(w), updated: new Date().toISOString() }));
+console.log(`gen ${w.gen}: ${L.population(w)} alive, ${w.sparks || 0} mutations, banner.svg ${(svg.length / 1024).toFixed(0)} KB`);

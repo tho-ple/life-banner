@@ -10,7 +10,8 @@ A Game of Life world that a GitHub Action advances every hour. It redraws a bann
 every hour (cron :07)
   ├─ load state.json from the output branch
   ├─ advance the world (gensPerRun generations)
-  │    └─ dies out, repeats or gets too old → a new world starts
+  │    └─ settles, repeats or thins out → a mutation drops random cells in
+  │       (the world never restarts; it keeps evolving)
   ├─ render banner.svg
   └─ force-push banner.svg + state.json to the output branch
 ```
