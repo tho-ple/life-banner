@@ -1,9 +1,9 @@
 {
   "repo": "tho-ple/life-banner",
   "name": "Thomas Pleiner",
-  "headline": ".NET developer at RUBICON IT | MSc Software Engineering student | Building Marrow",
+  "headline": ".NET developer at RUBICON IT | Building Marrow",
   "code": "while (alive) { evolve(); }",
-  "palette": "terminal",
+  "palette": "linkedin",
   "cellSize": 12,
   "density": 0.3,
   "trail": 12,
