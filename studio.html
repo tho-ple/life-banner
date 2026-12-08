@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Life Banner Studio</title>
-<meta name="claude:search" content="A banner maker that runs Conway's Game of Life at LinkedIn banner size (1584 by 396 pixels). Pick a colour palette or set your own colours, run the simulation, add a name and a line about your work, and take snapshots to save as PNG. Cells change colour as they age and leave fading trails.">
+<meta name="claude:search" content="A banner maker that runs Conway's Game of Life at LinkedIn banner size (1584 by 396 pixels). Pick a colour palette or set your own colours, run the simulation, add a name and a line about your work, and take snapshots to save as PNG. Cells change colour as they age and leave fading trails, and an optional mutation switch drops random cells in whenever the world settles, so it keeps evolving.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -97,6 +97,7 @@ input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-rad
       <input type="range" id="speed" min="1" max="60" value="14">
       <label for="trail">Trail length: <span id="trailV"></span> gens</label>
       <input type="range" id="trail" min="0" max="40" value="14">
+      <label class="chk"><input type="checkbox" id="evolve" checked> Keep evolving: mutate when it settles</label>
       <label class="chk"><input type="checkbox" id="round"> Round cells</label>
       <p class="note">Click or drag on the banner to draw living cells.</p>
     </section>
@@ -170,7 +171,7 @@ function build(){
 function seed(){
   build();const d=+$('dens').value/100;
   for(let i=0;i<grid.length;i++)grid[i]=Math.random()<d?1:0;
-  S.gen=0;draw();
+  S.gen=0;S.sparks=0;ref=null;draw();
 }
 function step(){
   const tl=+$('trail').value;
@@ -186,7 +187,20 @@ function step(){
       else{if(alive)fade[i]=tl;else if(fade[i])fade[i]--;age[i]=0}
     }
   }
-  [grid,next]=[next,grid];S.gen++;
+  [grid,next]=[next,grid];S.gen++;mutate();
+}
+// Keep evolving: every 30 gens compare with 30 gens ago. Blinkers and other common
+// oscillators line up after 30, so settled "ash" scores near zero; then drop in a random patch.
+let ref=null;S.sparks=0;
+function mutate(){
+  if(S.gen%30)return;
+  const n=grid.length;let novel=n,pop=0;
+  if(ref&&ref.length===n){novel=0;for(let i=0;i<n;i++)novel+=grid[i]!==ref[i]}
+  ref=grid.slice();for(let i=0;i<n;i++)pop+=grid[i];
+  if(!$('evolve').checked||(novel/n>=0.01&&pop>=n*0.07))return;
+  const x0=Math.random()*cols|0,y0=Math.random()*rows|0;
+  for(let dy=0;dy<10;dy++)for(let dx=0;dx<10;dx++)if(Math.random()<.45){const i=((y0+dy)%rows)*cols+(x0+dx)%cols;grid[i]=1;age[i]=0;fade[i]=0}
+  S.sparks++;
 }
 function drawCells(c){
   c.fillStyle=rgb(C.bg);c.fillRect(0,0,W,H);
@@ -230,7 +244,7 @@ function drawSafe(){
 function draw(){
   if(!grid)return;drawCells(ctx);drawText(ctx);
   let n=0;for(let i=0;i<grid.length;i++)n+=grid[i];
-  $('gen').textContent=`gen ${S.gen} · ${n} alive`;
+  $('gen').textContent=`gen ${S.gen} · ${S.sparks} mutations · ${n} alive`;
 }
 function loop(t){
   const iv=1000/+$('speed').value;
