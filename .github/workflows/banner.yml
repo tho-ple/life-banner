@@ -43,5 +43,5 @@ jobs:
           git init -q -b output
           git add banner.svg state.json
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -qm "world $(jq .world state.json), gen $(jq .gen state.json)"
+            commit -qm "gen $(jq .gen state.json), $(jq .sparks state.json) mutations"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" output
