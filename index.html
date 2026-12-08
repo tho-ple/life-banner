@@ -64,7 +64,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cfg = await fetch('config.json').then(r => r.json());
 $('name').textContent = cfg.name;
-$('headline').textContent = cfg.headline;
+$('headline').textContent = cfg.headline.split(/\s*\|\s*/).join(' · ');
 $('src').href = `https://github.com/${cfg.repo}`;
 $('projects').innerHTML = cfg.projects.map(p =>
   `<a class="proj" href="${/^https:\/\//.test(p.url) ? esc(p.url) : '#'}"><b>${esc(p.name)}</b><p>${esc(p.text)}</p></a>`).join('');

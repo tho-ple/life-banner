@@ -43,15 +43,21 @@ const LIMITS = { name: 26, headline: 90, code: 44 };
 for (const [k, max] of Object.entries(LIMITS)) {
   if (String(cfg[k]).length > max) { console.error(`config.json: "${k}" is ${String(cfg[k]).length} characters; the limit is ${max}.`); process.exit(1); }
 }
-const wrap2 = (txt, perLine) => {
-  const lines = [''];
-  for (const word of String(txt).split(/\s+/)) {
-    const cur = lines[lines.length - 1], t = cur ? cur + ' ' + word : word;
-    if (cur && t.length > perLine) lines.push(word); else lines[lines.length - 1] = t;
+// Headline parts separated by " | " (as on LinkedIn) are kept whole and joined with " · ";
+// lines break between parts. Without "|" it wraps by word.
+const pack = (items, sep, perLine) => {
+  const lines = [];
+  for (const it of items) {
+    const cur = lines[lines.length - 1], t = cur ? cur + sep + it : it;
+    if (!cur || t.length > perLine) lines.push(it); else lines[lines.length - 1] = t;
   }
   return lines;
 };
-const hl = wrap2(cfg.headline, 48);
+const PER_LINE = 54;
+const parts = String(cfg.headline).split(/\s*\|\s*/).filter(Boolean);
+let hl = parts.length > 1 ? pack(parts, ' · ', PER_LINE) : pack(String(cfg.headline).split(/\s+/), ' ', PER_LINE);
+if (hl.length > 2 || hl.some(l => l.length > PER_LINE)) hl = pack(parts.join(' · ').split(/\s+/), ' ', PER_LINE);
+if (hl.length > 2) { console.error('config.json: "headline" needs more than two lines; shorten it.'); process.exit(1); }
 const bw = 880, pad = 44, tx = W - bw - 48 + pad;
 const bh = pad + 58 + 18 + hl.length * 38 + 16 + 22 + 30 + pad - 6, bx = W - bw - 48, by = (H - bh) / 2;
 const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');

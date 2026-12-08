@@ -106,8 +106,8 @@ input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-rad
       <h2>Text</h2>
       <label for="tName">Name <span class="n"></span></label>
       <input type="text" id="tName" maxlength="26" value="Thomas Pleiner">
-      <label for="tHead">Headline, wraps to two lines <span class="n"></span></label>
-      <input type="text" id="tHead" maxlength="90" value="Software engineer · developer tools & AI-assisted workflows">
+      <label for="tHead">Headline, two lines; use | between parts <span class="n"></span></label>
+      <input type="text" id="tHead" maxlength="90" value=".NET developer at RUBICON IT | MSc Software Engineering student | Building Marrow">
       <label for="tCode">Code line <span class="n"></span></label>
       <input type="text" id="tCode" maxlength="44" value="while (alive) { evolve(); }">
       <div class="row">
@@ -217,7 +217,14 @@ function drawCells(c){
 const TXT={name:{font:'700 {s}px "Inter Tight", sans-serif',max:62,min:48,lines:1},
   head:{font:'500 {s}px Inter, sans-serif',max:32,min:26,lines:2},
   code:{font:'400 {s}px "JetBrains Mono", monospace',max:24,min:20,lines:1}};
-function wrap(c,txt,max){const out=[];let cur='';for(const w of txt.split(/\s+/)){const t=cur?cur+' '+w:w;if(cur&&c.measureText(t).width>max){out.push(cur);cur=w}else cur=t}if(cur)out.push(cur);return out}
+// Headline parts separated by " | " (as on LinkedIn) stay whole, joined with " · "; lines break between parts.
+function wrap(c,txt,max){
+  const parts=txt.split(/\s*\|\s*/).filter(Boolean);
+  if(parts.length>1){const out=[];for(const p of parts){const cur=out[out.length-1],t=cur?cur+' · '+p:p;if(!cur||c.measureText(t).width>max)out.push(p);else out[out.length-1]=t}
+    if(out.every(l=>c.measureText(l).width<=max))return out;txt=parts.join(' · ')}
+  return wrapWords(c,txt,max);
+}
+function wrapWords(c,txt,max){const out=[];let cur='';for(const w of txt.split(/\s+/)){const t=cur?cur+' '+w:w;if(cur&&c.measureText(t).width>max){out.push(cur);cur=w}else cur=t}if(cur)out.push(cur);return out}
 function layout(c,txt,spec,mw){
   for(let s=spec.max;s>=spec.min;s--){c.font=spec.font.replace('{s}',s);const ls=wrap(c,txt,mw);
     if(ls.length<=spec.lines&&ls.every(l=>c.measureText(l).width<=mw))return{s,ls,font:c.font}}
