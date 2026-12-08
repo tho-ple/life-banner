@@ -1,0 +1,20 @@
+{
+  "repo": "tho-ple/life-banner",
+  "name": "Thomas Pleiner",
+  "headline": "Software engineer · developer tools & AI-assisted workflows",
+  "code": "while (alive) { evolve(); }",
+  "palette": "terminal",
+  "cellSize": 12,
+  "density": 0.3,
+  "trail": 12,
+  "gensPerRun": 30,
+  "maxGenerations": 4000,
+  "minAlivePercent": 3,
+  "projects": [
+    { "name": "marrow", "url": "https://github.com/tho-ple/marrow", "text": "A desktop workbench for spec-driven work with Claude Code. The spec is the solution; the code is an artifact." },
+    { "name": "zoomdeck", "url": "https://github.com/tho-ple/zoomdeck", "text": "Zooming canvas presentations in HTML from a compact YAML outline, built for LLMs." },
+    { "name": "showme-mp4", "url": "https://github.com/tho-ple/showme-mp4", "text": "Turns a project's README into a narrated MP4 walkthrough: Markdown and Mermaid slides, TTS, ffmpeg." },
+    { "name": "MONHawk", "url": "https://github.com/tho-ple/MONHawk", "text": "Twitch and YouTube live chat in one window, with pin, zoom and emotes." },
+    { "name": "jolly-jailbreak", "url": "https://github.com/tho-ple/jolly-jailbreak", "text": "A prompt-hacking game: how it works, and one prompt to build your own." }
+  ]
+}

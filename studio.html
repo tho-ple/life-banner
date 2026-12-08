@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life Banner Studio</title>
+<meta name="claude:search" content="A banner maker that runs Conway's Game of Life at LinkedIn banner size (1584 by 396 pixels). Pick a colour palette or set your own colours, run the simulation, add a name and a line about your work, and take snapshots to save as PNG. Cells change colour as they age and leave fading trails.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet tool, the banner is the star.
+   IDEA: a darkroom contact sheet — run the film, pull frames.
+   PICTURE: the live 1584x396 banner, full width at the top.
+   COLOUR and TYPE: graphite ground, white ink, one signal accent; Inter Tight + Inter, mono for code.
+   LAYOUT: banner, transport row, then controls in three columns, snapshots strip below. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#151617);--panel:light-dark(#ffffff,#1e2022);--ink:light-dark(#141414,#ececea);--mute:light-dark(#5d5f61,#a1a3a5);--line:light-dark(#dcdcd8,#2f3235);--acc:#0a66c2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1400px;margin:0 auto}
+h1{font:700 clamp(26px,3.4vw,38px)/1.05 "Inter Tight",sans-serif;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px;max-width:70ch}
+.stage{position:relative;border-radius:10px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.25);aspect-ratio:1584/396;background:#000}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#safe{pointer-events:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 8px}
+button,.btn{font:500 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.gen{margin-left:auto;font:400 14px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card h2{font:600 17px "Inter Tight",sans-serif;margin:0 0 12px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input[type=text],select{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.sw{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;color:var(--mute)}
+input[type=color]{width:52px;height:44px;border:1px solid var(--line);border-radius:8px;background:none;padding:3px;cursor:pointer}
+.pals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pal{justify-content:flex-start;gap:8px;padding:0 10px;font-size:14px}
+.pal i{display:flex;flex:none;border-radius:4px;overflow:hidden;height:20px}
+.pal i b{width:10px;height:20px}
+.pal[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px;margin-top:12px;min-height:32px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:12px}
+.shot{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.shot img{display:block;width:100%;aspect-ratio:1584/396}
+.shot .row{padding:10px;gap:8px;align-items:center}
+.shot small{color:var(--mute);margin-right:auto;font-family:"JetBrains Mono",monospace}
+.empty{color:var(--mute);border:1px dashed var(--line);border-radius:10px;padding:22px;text-align:center}
+.note{font-size:14px;color:var(--mute);margin-top:8px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.gen{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:reduce){.stage{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Life Banner Studio</h1>
+  <p class="sub">Conway's Game of Life at LinkedIn banner size (1584×396). Pick colours, let it run, and take a snapshot when the pattern looks right.</p>
+
+  <div class="stage">
+    <canvas id="cv" width="1584" height="396" aria-label="Game of Life banner preview"></canvas>
+    <canvas id="safe" width="1584" height="396" aria-hidden="true"></canvas>
+  </div>
+
+  <div class="bar">
+    <button class="pri" id="play">Pause</button>
+    <button id="step">Step</button>
+    <button id="seed">New random start</button>
+    <button class="pri" id="snap">Take snapshot</button>
+    <span class="gen" id="gen">gen 0 · 0 alive</span>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Colours</h2>
+      <div class="pals" id="pals"></div>
+      <div class="row" style="margin-top:14px">
+        <div class="sw"><input type="color" id="cBg">Background</div>
+        <div class="sw"><input type="color" id="cNew">Newborn</div>
+        <div class="sw"><input type="color" id="cMid">Mature</div>
+        <div class="sw"><input type="color" id="cOld">Old</div>
+        <div class="sw"><input type="color" id="cTrail">Trail</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Simulation</h2>
+      <label for="size">Cell size: <span id="sizeV"></span>px</label>
+      <input type="range" id="size" min="4" max="22" step="1" value="9">
+      <label for="dens">Starting density: <span id="densV"></span>%</label>
+      <input type="range" id="dens" min="5" max="60" value="28">
+      <label for="speed">Speed: <span id="speedV"></span> gen/s</label>
+      <input type="range" id="speed" min="1" max="60" value="14">
+      <label for="trail">Trail length: <span id="trailV"></span> gens</label>
+      <input type="range" id="trail" min="0" max="40" value="14">
+      <label class="chk"><input type="checkbox" id="round"> Round cells</label>
+      <p class="note">Click or drag on the banner to draw living cells.</p>
+    </section>
+
+    <section class="card">
+      <h2>Text</h2>
+      <label for="tName">Name <span class="n"></span></label>
+      <input type="text" id="tName" maxlength="26" value="Thomas Pleiner">
+      <label for="tHead">Headline, wraps to two lines <span class="n"></span></label>
+      <input type="text" id="tHead" maxlength="90" value="Software engineer · developer tools & AI-assisted workflows">
+      <label for="tCode">Code line <span class="n"></span></label>
+      <input type="text" id="tCode" maxlength="44" value="while (alive) { evolve(); }">
+      <div class="row">
+        <div style="flex:1"><label for="tPos">Position</label>
+          <select id="tPos"><option value="right">Right</option><option value="center">Centre</option><option value="left">Left</option></select></div>
+        <div class="sw" style="margin-top:28px"><input type="color" id="tCol" value="#ffffff">Text</div>
+      </div>
+      <label class="chk"><input type="checkbox" id="tPanel" checked> Shaded panel behind text</label>
+      <label class="chk"><input type="checkbox" id="tShow" checked> Show text</label>
+      <label class="chk"><input type="checkbox" id="safeShow" checked> Show profile-photo area (not exported)</label>
+    </section>
+  </div>
+</div>
+
+<div class="band" style="padding-top:0">
+  <h2 style="font:600 22px 'Inter Tight',sans-serif;margin:8px 0 0">Snapshots</h2>
+  <p class="note">Each snapshot is a full 1584×396 PNG. Use <b>Download</b> or <b>Copy</b>, or right-click the image and choose “Save image as”.</p>
+  <div class="shots" id="shots"><div class="empty">No snapshots yet. Run the simulation and press “Take snapshot”.</div></div>
+</div>
+
+<script>
+{
+const W=1584,H=396;
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const sf=document.getElementById('safe'),sctx=sf.getContext('2d');
+const $=id=>document.getElementById(id);
+const PALS=[
+  {n:'Terminal',c:['#0d1117','#b6f5c2','#2ea043','#1a5c38','#12261c']},
+  {n:'LinkedIn blue',c:['#0a1726','#ffffff','#3d8fe0','#0a66c2','#10263f']},
+  {n:'Ember',c:['#140a08','#ffe08a','#f77f00','#a4161a','#33110c']},
+  {n:'Ocean',c:['#031b2a','#aef0ff','#2aa7d6','#145c9e','#0a2c44']},
+  {n:'Paper',c:['#f4f1ea','#111111','#4a4a4a','#9a968c','#e2dccd']},
+  {n:'Mint ink',c:['#0e1518','#e8fff6','#5eead4','#0f766e','#13302d']}
+];
+const S={run:true,gen:0,last:0,pal:0};
+let cols,rows,grid,next,age,fade,cs;
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const rgb=a=>`rgb(${a[0]},${a[1]},${a[2]})`;
+let C={};
+function readColours(){
+  const g=k=>hex($(k).value);
+  C={bg:g('cBg'),n:g('cNew'),m:g('cMid'),o:g('cOld'),t:g('cTrail')};
+  C.ageCols=[];for(let a=0;a<=30;a++){const t=a/30;C.ageCols.push(rgb(t<.5?mix(C.n,C.m,t*2):mix(C.m,C.o,(t-.5)*2)))}
+  const tl=+$('trail').value;C.fadeCols=[];for(let f=0;f<=tl;f++)C.fadeCols.push(rgb(mix(C.bg,C.t,f/Math.max(tl,1))));
+  draw();
+}
+function setPal(i){
+  S.pal=i;const p=PALS[i].c;['cBg','cNew','cMid','cOld','cTrail'].forEach((k,j)=>$(k).value=p[j]);
+  $('tCol').value=p[0]==='#f4f1ea'?'#111111':'#ffffff';
+  document.querySelectorAll('.pal').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+  readColours();
+}
+$('pals').innerHTML=PALS.map((p,i)=>`<button class="pal" data-i="${i}" aria-pressed="false"><i>${p.c.slice(0,4).map(c=>`<b style="background:${c}"></b>`).join('')}</i>${p.n}</button>`).join('');
+$('pals').addEventListener('click',e=>{const b=e.target.closest('.pal');if(b)setPal(+b.dataset.i)});
+
+function build(){
+  cs=+$('size').value;cols=Math.ceil(W/cs);rows=Math.ceil(H/cs);
+  grid=new Uint8Array(cols*rows);next=new Uint8Array(cols*rows);age=new Uint16Array(cols*rows);fade=new Uint8Array(cols*rows);
+}
+function seed(){
+  build();const d=+$('dens').value/100;
+  for(let i=0;i<grid.length;i++)grid[i]=Math.random()<d?1:0;
+  S.gen=0;draw();
+}
+function step(){
+  const tl=+$('trail').value;
+  for(let y=0;y<rows;y++){
+    const ym=((y-1+rows)%rows)*cols,y0=y*cols,yp=((y+1)%rows)*cols;
+    for(let x=0;x<cols;x++){
+      const xm=(x-1+cols)%cols,xp=(x+1)%cols;
+      const n=grid[ym+xm]+grid[ym+x]+grid[ym+xp]+grid[y0+xm]+grid[y0+xp]+grid[yp+xm]+grid[yp+x]+grid[yp+xp];
+      const i=y0+x,alive=grid[i];
+      const v=alive?(n===2||n===3):n===3;
+      next[i]=v?1:0;
+      if(v)age[i]=alive?Math.min(age[i]+1,30):0;
+      else{if(alive)fade[i]=tl;else if(fade[i])fade[i]--;age[i]=0}
+    }
+  }
+  [grid,next]=[next,grid];S.gen++;
+}
+function drawCells(c){
+  c.fillStyle=rgb(C.bg);c.fillRect(0,0,W,H);
+  const round=$('round').checked,pad=cs>5?1:0,sz=cs-pad,r=sz/2;
+  const paint=(i,col)=>{const x=(i%cols)*cs,y=((i/cols)|0)*cs;c.fillStyle=col;
+    if(round){c.beginPath();c.arc(x+r,y+r,r,0,7);c.fill()}else c.fillRect(x,y,sz,sz)};
+  for(let i=0;i<grid.length;i++){
+    if(grid[i])paint(i,C.ageCols[age[i]]);
+    else if(fade[i]&&C.fadeCols[fade[i]])paint(i,C.fadeCols[fade[i]]);
+  }
+}
+// Text never shrinks below a readable floor: the headline wraps to two lines instead,
+// and the inputs' maxlength guarantees it fits at the floor size.
+const TXT={name:{font:'700 {s}px "Inter Tight", sans-serif',max:62,min:48,lines:1},
+  head:{font:'500 {s}px Inter, sans-serif',max:32,min:26,lines:2},
+  code:{font:'400 {s}px "JetBrains Mono", monospace',max:24,min:20,lines:1}};
+function wrap(c,txt,max){const out=[];let cur='';for(const w of txt.split(/\s+/)){const t=cur?cur+' '+w:w;if(cur&&c.measureText(t).width>max){out.push(cur);cur=w}else cur=t}if(cur)out.push(cur);return out}
+function layout(c,txt,spec,mw){
+  for(let s=spec.max;s>=spec.min;s--){c.font=spec.font.replace('{s}',s);const ls=wrap(c,txt,mw);
+    if(ls.length<=spec.lines&&ls.every(l=>c.measureText(l).width<=mw))return{s,ls,font:c.font}}
+  c.font=spec.font.replace('{s}',spec.min);return{s:spec.min,ls:wrap(c,txt,mw).slice(0,spec.lines),font:c.font};
+}
+function drawText(c){
+  if(!$('tShow').checked)return;
+  const pos=$('tPos').value,bw=880,pad=44,mw=bw-pad*2,col=$('tCol').value;
+  const n=layout(c,$('tName').value,TXT.name,mw),h=layout(c,$('tHead').value,TXT.head,mw),k=layout(c,$('tCode').value,TXT.code,mw);
+  const bh=pad+n.s+18+h.ls.length*h.s*1.3+16+k.s+pad-6;
+  const bx=pos==='right'?W-bw-48:pos==='left'?440:(W-bw)/2,by=(H-bh)/2;
+  if($('tPanel').checked){c.fillStyle=`rgba(${C.bg.join(',')},0.8)`;c.beginPath();c.roundRect(bx,by,bw,bh,18);c.fill()}
+  c.textBaseline='alphabetic';c.fillStyle=col;const x=bx+pad;let y=by+pad+n.s*.8;
+  c.font=n.font;c.fillText(n.ls[0]||'',x,y);y+=18;
+  c.font=h.font;c.globalAlpha=.92;for(const l of h.ls){y+=h.s*1.3;c.fillText(l,x,y-h.s*.3)}
+  y+=16+k.s*.8;c.font=k.font;c.globalAlpha=.75;c.fillStyle=rgb(C.n);c.fillText(k.ls[0]||'',x,y);c.globalAlpha=1;
+}
+function drawSafe(){
+  sctx.clearRect(0,0,W,H);if(!$('safeShow').checked)return;
+  sctx.setLineDash([10,8]);sctx.lineWidth=3;sctx.strokeStyle='rgba(255,255,255,.75)';sctx.fillStyle='rgba(0,0,0,.25)';
+  sctx.beginPath();sctx.arc(310,H+40,190,0,7);sctx.fill();sctx.stroke();
+  sctx.setLineDash([]);sctx.fillStyle='#fff';sctx.font='500 20px Inter, sans-serif';sctx.fillText('profile photo covers this',200,H-60);
+}
+function draw(){
+  if(!grid)return;drawCells(ctx);drawText(ctx);
+  let n=0;for(let i=0;i<grid.length;i++)n+=grid[i];
+  $('gen').textContent=`gen ${S.gen} · ${n} alive`;
+}
+function loop(t){
+  const iv=1000/+$('speed').value;
+  if(S.run&&t-S.last>=iv){S.last=t;step();draw()}
+  requestAnimationFrame(loop);
+}
+
+// drawing on the banner
+let painting=false;
+const cellAt=e=>{const r=cv.getBoundingClientRect();return (((e.clientY-r.top)/r.height*H/cs)|0)*cols+(((e.clientX-r.left)/r.width*W/cs)|0)};
+cv.addEventListener('pointerdown',e=>{painting=true;cv.setPointerCapture(e.pointerId);const i=cellAt(e);grid[i]=1;age[i]=0;draw()});
+cv.addEventListener('pointermove',e=>{if(!painting)return;const i=cellAt(e);if(i>=0&&i<grid.length){grid[i]=1;age[i]=0;draw()}});
+cv.addEventListener('pointerup',()=>painting=false);
+sf.style.pointerEvents='none';
+
+$('play').onclick=()=>{S.run=!S.run;$('play').textContent=S.run?'Pause':'Play'};
+$('step').onclick=()=>{S.run=false;$('play').textContent='Play';step();draw()};
+$('seed').onclick=seed;
+$('size').oninput=()=>{$('sizeV').textContent=$('size').value;seed()};
+['dens','speed','trail'].forEach(k=>$(k).addEventListener('input',()=>{$(k+'V').textContent=$(k).value;if(k==='trail')readColours()}));
+['cBg','cNew','cMid','cOld','cTrail'].forEach(k=>$(k).addEventListener('input',()=>{document.querySelectorAll('.pal').forEach(b=>b.setAttribute('aria-pressed','false'));readColours()}));
+['tName','tHead','tCode','tPos','tCol','tPanel','tShow','round'].forEach(k=>$(k).addEventListener('input',draw));
+$('safeShow').addEventListener('input',drawSafe);
+const count=()=>['tName','tHead','tCode'].forEach(k=>{const el=$(k);document.querySelector(`label[for=${k}] .n`).textContent=`${el.value.length}/${el.maxLength}`});
+['tName','tHead','tCode'].forEach(k=>$(k).addEventListener('input',count));count();
+['size','dens','speed','trail'].forEach(k=>$(k+'V').textContent=$(k).value);
+
+// snapshots
+const shots=[];
+$('snap').onclick=()=>{
+  draw();const url=cv.toDataURL('image/png');
+  shots.unshift({url,gen:S.gen,pal:PALS[S.pal]?.n||'custom'});
+  renderShots();
+};
+function renderShots(){
+  const el=$('shots');
+  if(!shots.length){el.innerHTML='<div class="empty">No snapshots yet. Run the simulation and press “Take snapshot”.</div>';return}
+  el.innerHTML=shots.map((s,i)=>`<div class="shot"><img src="${s.url}" alt="Banner snapshot at generation ${s.gen}"><div class="row"><small>gen ${s.gen}</small><button data-dl="${i}">Download</button><button data-copy="${i}">Copy</button><button data-del="${i}">Remove</button></div></div>`).join('');
+}
+$('shots').addEventListener('click',async e=>{
+  const d=e.target.dataset;
+  if(d.del){shots.splice(+d.del,1);renderShots()}
+  if(d.dl){const b=e.target,s=shots[+d.dl],name=`linkedin-banner-gen${s.gen}.png`;
+    const blob=await new Promise(r=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(im,0,0);c.toBlob(r,'image/png')};im.src=s.url});
+    const dl=window.claude?.use?await window.claude.use('downloads').catch(()=>null):null;
+    if(dl){try{await dl.save({filename:name,data:blob});b.textContent='Saved'}catch(err){b.textContent=err?.code==='declined'?'Cancelled':'Right-click image'}}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();b.textContent='Saved'}
+    setTimeout(()=>b.textContent='Download',1800)}
+  if(d.copy){const b=e.target;try{const blob=await new Promise(r=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(im,0,0);c.toBlob(r,'image/png')};im.src=shots[+d.copy].url});await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);b.textContent='Copied'}catch(_){b.textContent='Use right-click'}setTimeout(()=>b.textContent='Copy',1800)}
+});
+
+setPal(0);seed();drawSafe();
+document.fonts&&document.fonts.ready.then(draw);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

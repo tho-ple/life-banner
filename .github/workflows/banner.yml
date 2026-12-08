@@ -1,0 +1,47 @@
+name: banner
+
+on:
+  schedule:
+    - cron: "7 * * * *"   # every hour at :07
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [config.json, generate.mjs, life.js]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: banner
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Load the world from the last run
+        run: |
+          if git fetch --depth=1 origin output; then
+            git show origin/output:state.json > state.json
+          else
+            echo "No output branch yet: starting a fresh world."
+          fi
+
+      - name: Advance and render
+        run: node generate.mjs
+
+      - name: Publish banner.svg and state.json to the output branch
+        run: |
+          mkdir out && cp banner.svg state.json out/
+          cd out
+          git init -q -b output
+          git add banner.svg state.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "world $(jq .world state.json), gen $(jq .gen state.json)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" output

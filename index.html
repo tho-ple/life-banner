@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thomas Pleiner · Life</title>
+<meta name="description" content="A Game of Life world that a GitHub Action advances every hour, running live in your browser, plus the projects I build.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1117;--ink:#ececea;--mute:#9aa3ad;--line:#232a33;--acc:#b6f5c2;--panel:#131a22}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1320px;margin:0 auto}
+h1{font:700 clamp(36px,5vw,56px)/1.05 "Inter Tight",sans-serif;margin:0}
+.head{color:var(--mute);font-size:clamp(17px,2vw,21px);margin:8px 0 0;max-width:60ch}
+.stage{position:relative;aspect-ratio:1584/396;border-radius:12px;overflow:hidden;border:1px solid var(--line);margin-top:28px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.meta{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px;font:14px "JetBrains Mono",monospace;color:var(--mute)}
+.meta span{white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:1px}
+.ctl{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+button{font:500 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{border-color:var(--acc)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sw{width:14px;height:14px;border-radius:3px;display:inline-block;vertical-align:-2px}
+.why{color:var(--mute);max-width:68ch;margin:18px 0 0;font-size:16px}
+h2{font:600 26px/1.1 "Inter Tight",sans-serif;margin:0 0 18px}
+.projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.proj{display:block;padding:18px 20px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-decoration:none;color:var(--ink)}
+.proj:hover{border-color:var(--acc)}
+.proj b{font:600 19px "Inter Tight",sans-serif;color:var(--acc)}
+.proj p{margin:6px 0 0;color:var(--mute);font-size:15px}
+footer{color:var(--mute);font-size:15px}
+@media(max-width:600px){.ctl{margin-left:0}.stage{aspect-ratio:1584/700}}
+</style>
+</head>
+<body>
+<main>
+<section class="band">
+  <h1 id="name">Thomas Pleiner</h1>
+  <p class="head" id="headline">Software engineer</p>
+  <div class="stage"><canvas id="cv" aria-label="Game of Life simulation running live"></canvas></div>
+  <div class="meta">
+    <span><i class="dot"></i><span id="stat">starting…</span></span>
+    <div class="ctl" id="ctl"></div>
+  </div>
+  <p class="why">This world lives in a GitHub Action. Every hour it moves forward a few dozen generations and redraws my GitHub banner. When it dies out or starts repeating, a new world begins. On this page it continues live in your browser, from where the last hourly run left it.</p>
+</section>
+<section class="band" style="padding-top:0">
+  <h2>What I build</h2>
+  <div class="projects" id="projects"></div>
+</section>
+<footer class="band" style="padding-top:0">
+  <a id="src" href="https://github.com/tho-ple/life-banner">Source</a> ·
+  <a href="studio.html">Make your own banner</a> ·
+  <a href="https://github.com/tho-ple">GitHub</a>
+</footer>
+</main>
+<script type="module">
+import * as L from './life.js';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cfg = await fetch('config.json').then(r => r.json());
+$('name').textContent = cfg.name;
+$('headline').textContent = cfg.headline;
+$('src').href = `https://github.com/${cfg.repo}`;
+$('projects').innerHTML = cfg.projects.map(p =>
+  `<a class="proj" href="${/^https:\/\//.test(p.url) ? esc(p.url) : '#'}"><b>${esc(p.name)}</b><p>${esc(p.text)}</p></a>`).join('');
+
+const cv = $('cv'), ctx = cv.getContext('2d');
+let w = null, world = 1, from = 'a fresh world';
+try {
+  const st = await fetch(`https://raw.githubusercontent.com/${cfg.repo}/output/state.json`, { cache: 'no-store' }).then(r => { if (!r.ok) throw 0; return r.json(); });
+  w = L.decode(st); world = st.world || 1; from = `the hourly run`;
+} catch {
+  const cols = Math.ceil(1584 / cfg.cellSize), rows = Math.ceil(396 / cfg.cellSize);
+  w = L.makeWorld(cols, rows); L.seedWorld(w, cfg.density);
+}
+const startGen = w.gen;
+let palName = cfg.palette, pal, cols;
+function setPal(n) {
+  palName = n; pal = L.PALETTES[n]; cols = L.colours(pal, cfg.trail);
+  document.documentElement.style.setProperty('--bg', pal.bg === '#f4f1ea' ? '#0d1117' : pal.bg);
+  document.documentElement.style.setProperty('--acc', pal.bg === '#f4f1ea' ? '#e2dccd' : pal.new);
+  document.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === n));
+}
+let run = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('ctl').innerHTML = `<button id="play">${run ? 'Pause' : 'Play'}</button>` +
+  Object.entries(L.PALETTES).map(([n, p]) => `<button data-p="${n}" aria-label="${n} colours"><i class="sw" style="background:${p.mid}"></i></button>`).join('');
+$('ctl').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'play') { run = !run; b.textContent = run ? 'Pause' : 'Play'; }
+  else { setPal(b.dataset.p); draw(); }
+});
+setPal(palName);
+
+function draw() {
+  const cs = 12, W = w.cols * cs, H = w.rows * cs;
+  if (cv.width !== W) { cv.width = W; cv.height = H; }
+  ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < w.grid.length; i++) {
+    const c = w.grid[i] ? cols.ageCols[w.age[i]] : w.fade[i] ? cols.fadeCols[w.fade[i]] : null;
+    if (c) { ctx.fillStyle = c; ctx.fillRect((i % w.cols) * cs, ((i / w.cols) | 0) * cs, cs - 1, cs - 1); }
+  }
+  $('stat').textContent = `world ${world} · gen ${w.gen} · live from ${from}, +${w.gen - startGen}`;
+}
+let last = 0;
+function loop(t) {
+  if (run && t - last > 90) { last = t; L.step(w, cfg.trail); draw(); }
+  requestAnimationFrame(loop);
+}
+draw(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
