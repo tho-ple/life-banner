@@ -1,7 +1,7 @@
 {
   "repo": "tho-ple/life-banner",
   "name": "Thomas Pleiner",
-  "headline": ".NET developer at RUBICON IT | Building Marrow",
+  "headline": ".NET developer at RUBICON IT",
   "code": "while (alive) { evolve(); }",
   "palette": "linkedin",
   "cellSize": 12,
@@ -10,7 +10,6 @@
   "gensPerRun": 30,
   "minAlivePercent": 7,
   "projects": [
-    { "name": "marrow", "url": "https://github.com/tho-ple/marrow", "text": "A desktop workbench for spec-driven work with Claude Code. The spec is the solution; the code is an artifact." },
     { "name": "SMArchitecture", "url": "https://github.com/tho-ple/SMArchitecture", "text": "Clusters requirements with local embeddings to reveal candidate architectural boundaries. Streamlit, HDBSCAN, Plotly." },
     { "name": "Gilded Rose, BDD first", "url": "https://github.com/tho-ple/Gilded-Rose-Kata-BDD-CSharp-NUnit", "text": "The refactoring kata, done behaviour-first: Gherkin features, Reqnroll step definitions, then red-green-refactor on legacy C#." },
     { "name": "zoomdeck", "url": "https://github.com/tho-ple/zoomdeck", "text": "Zooming canvas presentations in HTML from a compact YAML outline, built for LLMs." },
