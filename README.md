@@ -22,6 +22,6 @@ every hour (cron :07)
 - `index.html`: the live page, which continues from the latest state
 - `studio.html`: pick colours, run it and save a 1584×396 PNG for LinkedIn
 
-Text limits keep the banner readable: name 26, headline 90 (two lines; parts separated by ` | `, as on LinkedIn, break between parts), code line 44 characters. The renderer refuses longer text instead of shrinking it.
+Text limits keep the banner readable: name 26, headline 90 (two lines; parts separated by ` | `, as on LinkedIn, break between parts), code line 44, link 40 characters. The renderer refuses longer text instead of shrinking it.
 
-Run locally: `node generate.mjs`.
+Run locally: `node generate.mjs`. `node generate.mjs --linkedin ".NET developer | Building X"` writes `linkedin.svg` from the same world, without the hourly numbers.
